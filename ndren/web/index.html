@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git Ndren</title>
+<style>
+:root{--bg:#eef2f4;--surface:#fff;--ink:#14222b;--muted:#5b6b76;--line:#d5dde2;--accent:#0b7a75;--accent-ink:#fff;--warn:#b4690e;--warn-bg:#fff6e8;--bad:#b3261e;--code:#eaf0f2;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f171c;--surface:#17232a;--ink:#e6eef2;--muted:#93a5b0;--line:#2a3b45;--accent:#3fc1b9;--accent-ink:#06201f;--warn:#f0a547;--warn-bg:#2a2013;--bad:#ff8a80;--code:#1f2f38;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font:15px/1.5 "Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:320px 1fr}
+aside{background:var(--surface);border-right:1px solid var(--line);padding:20px;overflow:auto;display:flex;flex-direction:column;gap:18px}
+h1{font-size:20px;margin:0;letter-spacing:-.01em}
+h2{font-size:14px;margin:0 0 8px;font-weight:600;color:var(--muted)}
+.repo{display:flex;gap:6px}
+input,select,button,textarea{font:inherit;color:inherit}
+input[type=text],textarea{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:8px;padding:8px 10px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:8px;padding:7px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent);font-weight:600}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.status{display:flex;gap:8px;flex-wrap:wrap;font-size:13px}
+.pill{border:1px solid var(--line);border-radius:99px;padding:2px 10px;background:var(--bg)}
+.pill.dirty{border-color:var(--warn);color:var(--warn)}
+.files{margin:0;padding:0;list-style:none;font-size:13px;color:var(--muted)}
+.files li{padding:2px 0;word-break:break-all}
+/* La frise : élément signature */
+.timeline{list-style:none;margin:0;padding:0 0 0 14px;position:relative}
+.timeline:before{content:"";position:absolute;left:5px;top:8px;bottom:8px;width:2px;background:var(--line)}
+.timeline li{position:relative;padding:0 0 14px 14px;cursor:pointer}
+.timeline li:before{content:"";position:absolute;left:-14px;top:5px;width:12px;height:12px;border-radius:50%;background:var(--surface);border:2px solid var(--muted)}
+.timeline li:first-child:before{background:var(--accent);border-color:var(--accent)}
+.timeline li:hover:before{border-color:var(--accent)}
+.timeline b{font-weight:600;display:block;font-size:14px}
+.timeline small{color:var(--muted)}
+main{display:flex;flex-direction:column;min-width:0;height:100vh}
+header{display:flex;align-items:center;justify-content:space-between;padding:14px 24px;border-bottom:1px solid var(--line);background:var(--surface);gap:12px}
+.engine{font-size:13px;color:var(--muted)}
+#log{flex:1;overflow:auto;padding:24px;display:flex;flex-direction:column;gap:14px}
+.msg{max-width:min(680px,90%);padding:10px 14px;border-radius:14px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.user{align-self:flex-end;background:var(--accent);color:var(--accent-ink);border-bottom-right-radius:4px}
+.msg.bot{align-self:flex-start;background:var(--surface);border:1px solid var(--line);border-bottom-left-radius:4px}
+.chip{display:block;margin-top:8px;font-size:13px;color:var(--muted)}
+.chip.bad{color:var(--bad)}
+code{background:var(--code);padding:1px 6px;border-radius:5px;font:13px ui-monospace,Consolas,monospace}
+.confirm{margin-top:10px;padding:10px;border:1px solid var(--warn);background:var(--warn-bg);border-radius:10px}
+.confirm div{display:flex;gap:8px;margin-top:8px}
+footer{padding:14px 24px 20px;border-top:1px solid var(--line);background:var(--surface)}
+.sugg{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+.sugg button{font-size:13px;border-radius:99px}
+form{display:flex;gap:8px}
+form textarea{resize:none;height:44px}
+@media(max-width:800px){body{grid-template-columns:1fr}aside{display:none}}
+@media(prefers-reduced-motion:no-preference){.msg{animation:in .15s ease-out}@keyframes in{from{opacity:0;transform:translateY(4px)}}}
+</style>
+</head>
+<body>
+<aside>
+  <h1>Git Ndren</h1>
+  <section>
+    <h2>Votre projet</h2>
+    <div class="repo"><input type="text" id="path" aria-label="Dossier du projet" placeholder="Chemin du dossier"><button id="open">Ouvrir</button></div>
+  </section>
+  <section class="status" id="status"></section>
+  <section><h2>Non sauvegardé</h2><ul class="files" id="files"></ul></section>
+  <section><h2>Sauvegardes</h2><ul class="timeline" id="timeline"></ul></section>
+</aside>
+<main>
+  <header>
+    <span class="engine" id="engine"></span>
+    <label>Mode <select id="mode"><option value="simple">Simple</option><option value="learn">J'apprends</option></select></label>
+  </header>
+  <div id="log" aria-live="polite"></div>
+  <footer>
+    <div class="sugg" id="sugg"></div>
+    <form id="form"><textarea id="input" aria-label="Votre demande" placeholder="Dites ce que vous voulez faire…" rows="1"></textarea><button class="primary">Envoyer</button></form>
+  </footer>
+</main>
+<script>
+const TOKEN="__TOKEN__";
+const $=s=>document.querySelector(s);
+const api=(p,b)=>fetch(p,{method:b?"POST":"GET",headers:{"X-Ndren-Token":TOKEN,"Content-Type":"application/json"},body:b?JSON.stringify(b):undefined}).then(r=>r.json());
+const chatLog=[];
+const SUGG=["Sauvegarde mon travail","Qu'est-ce qui a changé ?","Je veux tester une idée","Annule la dernière sauvegarde"];
+
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+function add(role,text){const m=el("div","msg "+role,text);$("#log").append(m);$("#log").scrollTop=1e9;return m}
+
+async function refresh(){
+  const s=await api("/api/state");
+  $("#path").value=s.repo;$("#mode").value=s.mode;
+  $("#engine").textContent=s.engine==="ollama"?"IA locale : "+s.model:"Mode hors-ligne (sans modèle IA)";
+  const st=$("#status");st.replaceChildren();
+  const tl=$("#timeline"),fl=$("#files");tl.replaceChildren();fl.replaceChildren();
+  if(!s.is_repo){st.append(el("span","pill","Pas encore suivi par Git"));return}
+  st.append(el("span","pill","Version : "+s.branch));
+  st.append(el("span","pill"+(s.files.length?" dirty":""),s.files.length?s.files.length+" non sauvegardé(s)":"Tout est sauvegardé"));
+  s.files.forEach(f=>fl.append(el("li",null,f.path+" ("+f.label+")")));
+  if(!s.files.length)fl.append(el("li",null,"Rien pour l'instant"));
+  s.history.forEach(h=>{const li=el("li");li.title="Cliquer pour revenir à cette version";
+    li.append(el("b",null,h.message),el("small",null,h.when+" · "+h.id));
+    li.onclick=()=>{$("#input").value="Reviens à la version "+h.id;$("#input").focus()};tl.append(li)});
+}
+
+function render(r,bot){
+  (r.actions||[]).forEach(a=>{
+    if(!a.ok||a.git){const c=el("span","chip"+(a.ok?"":" bad"));
+      if(!a.ok)c.textContent="✕ "+a.message;
+      else{c.append("Sous le capot : ");c.append(el("code",null,a.git))}
+      bot.append(c)}});
+  (r.pending||[]).forEach(p=>{
+    const box=el("div","confirm");box.append(el("div",null,"Confirmation nécessaire : "+p.explain));
+    const row=el("div");
+    const yes=el("button","primary","Confirmer"),no=el("button",null,"Annuler");
+    const done=async ok=>{box.querySelectorAll("button").forEach(b=>b.disabled=true);
+      const x=await api("/api/confirm",{id:p.id,approve:ok});
+      const b=add("bot",x.reply);render(x,b);box.remove();refresh()};
+    yes.onclick=()=>done(true);no.onclick=()=>done(false);
+    row.append(yes,no);box.append(row);bot.append(box)});
+}
+
+async function send(text){
+  text=text.trim();if(!text)return;
+  add("user",text);chatLog.push({role:"user",content:text});
+  const bot=add("bot","Ndren réfléchit…");
+  try{
+    const r=await api("/api/chat",{text,mode:$("#mode").value,history:chatLog.slice(0,-1)});
+    bot.textContent=r.reply;chatLog.push({role:"assistant",content:r.reply});render(r,bot);
+  }catch(e){bot.textContent="Impossible de joindre l'application."}
+  refresh();
+}
+
+$("#form").onsubmit=e=>{e.preventDefault();const v=$("#input").value;$("#input").value="";send(v)};
+$("#input").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#form").requestSubmit()}};
+$("#open").onclick=async()=>{const r=await api("/api/repo",{path:$("#path").value});add("bot",r.message);refresh()};
+$("#mode").onchange=()=>api("/api/chat",{text:"",mode:$("#mode").value}).catch(()=>{});
+SUGG.forEach(t=>{const b=el("button",null,t);b.onclick=()=>send(t);$("#sugg").append(b)});
+add("bot","Bonjour, je suis Ndren. Dites-moi ce que vous voulez faire avec votre projet, avec vos mots. Je m'occupe de Git et je vous demande confirmation avant toute action risquée.");
+refresh();
+</script>
+</body>
+</html>
