@@ -10,11 +10,12 @@ import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import agent as agent_mod
-from . import gitops
+from . import __author__, __version__, gitops, system
 
 WEB = os.path.join(os.path.dirname(__file__), "web")
 TOKEN = secrets.token_urlsafe(24)
 LOCK = threading.Lock()
+STATIC = {"/logo.png": "logo.png", "/favicon.png": "favicon.png"}   # liste blanche, rien d'autre
 
 
 class App:
@@ -25,7 +26,7 @@ class App:
 
     def state(self):
         info = {"repo": self.repo, "mode": self.mode, "engine": self.agent.engine,
-                "model": self.agent.model, "is_repo": gitops.is_repo(self.repo)}
+                "model": self.agent.model, "version": __version__, "author": __author__, "is_repo": gitops.is_repo(self.repo)}
         if info["is_repo"]:
             info.update(branch=gitops.current_branch(self.repo),
                         files=gitops.changes(self.repo),
@@ -41,7 +42,7 @@ def make_handler(app):
         def _send(self, code, body, ctype="application/json"):
             data = body if isinstance(body, bytes) else json.dumps(body, ensure_ascii=False).encode()
             self.send_response(code)
-            self.send_header("Content-Type", ctype + "; charset=utf-8")
+            self.send_header("Content-Type", ctype if ctype.startswith("image/") else ctype + "; charset=utf-8")
             self.send_header("Content-Length", str(len(data)))
             self.send_header("Cache-Control", "no-store")
             self.end_headers()
@@ -58,6 +59,9 @@ def make_handler(app):
                 with open(os.path.join(WEB, "index.html"), encoding="utf-8") as f:
                     html = f.read().replace("__TOKEN__", TOKEN)
                 return self._send(200, html.encode(), "text/html")
+            if self.path in STATIC:
+                with open(os.path.join(WEB, STATIC[self.path]), "rb") as f:
+                    return self._send(200, f.read(), "image/png")
             if self.path == "/api/state":
                 if self.headers.get("X-Ndren-Token") != TOKEN:
                     return self._send(403, {"error": "token"})
@@ -93,6 +97,15 @@ def make_handler(app):
                 if not os.path.isdir(path):
                     return {"ok": False, "message": "Ce dossier n'existe pas."}
                 app.repo = path
+                system.save_settings(last_repo=path)
+                return {"ok": True, "message": "Dossier ouvert."}
+            if self.path == "/api/pick":
+                path = system.pick_folder()
+                if not path:
+                    return {"ok": False, "message": ""}
+                os.makedirs(path, exist_ok=True)
+                app.repo = os.path.abspath(path)
+                system.save_settings(last_repo=app.repo)
                 return {"ok": True, "message": "Dossier ouvert."}
             return {"error": "not found"}
 

@@ -11,8 +11,11 @@ import re
 import subprocess
 import unicodedata
 
+from . import system
+
 ENV = {**os.environ, "GIT_TERMINAL_PROMPT": "0", "LC_ALL": "C.UTF-8", "LANG": "C.UTF-8"}
 _identity_cache = {}
+GIT = system.find_git()
 
 
 class GitError(Exception):
@@ -29,8 +32,9 @@ def fail(message, **data):
 
 def _has_identity(repo):
     if repo not in _identity_cache:
-        p = subprocess.run(["git", "-C", repo, "config", "user.email"],
-                           capture_output=True, text=True, env=ENV)
+        p = subprocess.run([GIT, "-C", repo, "config", "user.email"],
+                           capture_output=True, text=True, env=ENV,
+                           creationflags=system.NO_WINDOW)
         _identity_cache[repo] = bool(p.stdout.strip())
     return _identity_cache[repo]
 
@@ -38,15 +42,16 @@ def _has_identity(repo):
 def _git(repo, *args, check=True):
     if not os.path.isdir(repo):
         raise GitError(f"Le dossier « {repo} » n'existe pas.")
-    cmd = ["git"]
+    cmd = [GIT, "-c", "core.quotepath=false"]
     if not _has_identity(repo):
         cmd += ["-c", "user.name=Ndren", "-c", "user.email=ndren@localhost"]
     cmd += ["-C", repo, *args]
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8",
-                           errors="replace", timeout=120, env=ENV)
+                           errors="replace", timeout=120, env=ENV,
+                           creationflags=system.NO_WINDOW)
     except FileNotFoundError:
-        raise GitError("Git n'est pas installé sur cet ordinateur (https://git-scm.com).")
+        raise GitError("Git est introuvable (réinstallez Git Ndren, ou installez Git : https://git-scm.com).")
     except subprocess.TimeoutExpired:
         raise GitError("L'opération a pris trop de temps et a été arrêtée.")
     if check and p.returncode != 0:
@@ -73,11 +78,18 @@ LABELS = {"??": "nouveau", "M": "modifié", "A": "ajouté", "D": "supprimé", "R
 
 
 def changes(repo):
-    out = _git(repo, "status", "--porcelain=v1", "-uall").stdout.splitlines()
-    files = []
-    for line in out:
-        code, path = line[:2].strip() or "M", line[3:]
-        files.append({"label": LABELS.get(code[0], "modifié"), "path": path})
+    """Fichiers modifiés. Format -z : noms bruts (accents, espaces) sans guillemets ni échappements."""
+    parts = _git(repo, "status", "--porcelain=v1", "-z", "-uall").stdout.split("\0")
+    files, i = [], 0
+    while i < len(parts):
+        entry = parts[i]
+        i += 1
+        if len(entry) < 4:
+            continue
+        code, path = entry[:2].strip() or "M", entry[3:]
+        if code[0] in "RC":          # renommage : l'ancien nom suit dans l'entrée suivante
+            i += 1
+        files.append({"label": LABELS.get(code if code == "??" else code[0], "modifié"), "path": path})
     return files
 
 

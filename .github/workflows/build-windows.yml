@@ -1,0 +1,29 @@
+# Construit l'installateur Windows automatiquement (Actions > Build Windows > Run workflow).
+# Le .exe final est disponible dans « Artifacts » (zip contenant GitNdren-Setup.exe).
+name: Build Windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: python -m pip install --upgrade pyinstaller pywebview
+      - run: python -c "import tkinter"      # le sélecteur de dossier en dépend : échouer ici plutôt que silencieusement
+      - run: python -m unittest discover -s tests
+      - uses: actions/cache@v4            # évite de re-télécharger le modèle (1,3 Go) à chaque build
+        with:
+          path: build/assets
+          key: assets-${{ hashFiles('tools/fetch_assets.py', 'get_model.py') }}
+      - run: python tools/fetch_assets.py
+      - run: python -m PyInstaller ndren.spec --noconfirm
+      - run: choco install innosetup -y --no-progress
+      - run: '& "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" installer\ndren.iss'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GitNdren-Setup
+          path: dist/GitNdren-Setup.exe

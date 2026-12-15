@@ -74,3 +74,27 @@ class Core(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class NomsDeFichiers(unittest.TestCase):
+    def test_accents_espaces_et_renommage(self):
+        d = tempfile.mkdtemp()
+        try:
+            gitops.run_tool(d, "init_repo")
+            for n in ("résumé final.txt", "ancien.txt"):
+                with open(os.path.join(d, n), "w", encoding="utf-8") as f:
+                    f.write("x")
+            gitops.run_tool(d, "save_work", {"message": "base"})
+            os.rename(os.path.join(d, "ancien.txt"), os.path.join(d, "nouveau nom.txt"))
+            with open(os.path.join(d, "résumé final.txt"), "w", encoding="utf-8") as f:
+                f.write("y")
+            gitops._git(d, "add", "-A")
+            paths = sorted(f["path"] for f in gitops.changes(d))
+            self.assertEqual(paths, ["nouveau nom.txt", "résumé final.txt"])
+            with open(os.path.join(d, "neuf.txt"), "w") as f:
+                f.write("z")
+            lab = {f["path"]: f["label"] for f in gitops.changes(d)}
+            self.assertEqual(lab["neuf.txt"], "nouveau")          # et non « modifié »
+            self.assertTrue(gitops._auto_message([{"label": "nouveau", "path": "neuf.txt"}]).startswith("Ajout"))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)

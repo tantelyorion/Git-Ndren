@@ -1,0 +1,14 @@
+GIT NDREN - créé et développé par M. Tantely Orion (c) 2026
+
+Git Ndren embarque les composants libres suivants, qui restent soumis à leurs licences :
+
+- llama.cpp (moteur d'IA local) .......... licence MIT ........ https://github.com/ggml-org/llama.cpp
+- Qwen3 1.7B (modèle d'IA, format GGUF) .. licence Apache 2.0 .. https://huggingface.co/Qwen/Qwen3-1.7B
+- Git for Windows / MinGit (Git portable)  licence GPL v2 ...... https://github.com/git-for-windows/git
+    Le code source de Git for Windows est disponible à l'adresse ci-dessus.
+- Python (interpréteur) .................. licence PSF ........ https://www.python.org
+- PyInstaller (empaquetage) .............. GPL v2 avec exception pour les programmes produits
+- pywebview (fenêtre de l'application) ... licence BSD 3 ...... https://pywebview.flowrl.com
+
+Les textes complets de ces licences se trouvent dans les dépôts indiqués.
+En installant ce logiciel, vous reconnaissez avoir pris connaissance de ces mentions.

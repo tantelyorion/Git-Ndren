@@ -4,14 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Git Ndren</title>
+<link rel="icon" type="image/png" href="/favicon.png">
 <style>
-:root{--bg:#eef2f4;--surface:#fff;--ink:#14222b;--muted:#5b6b76;--line:#d5dde2;--accent:#0b7a75;--accent-ink:#fff;--warn:#b4690e;--warn-bg:#fff6e8;--bad:#b3261e;--code:#eaf0f2;color-scheme:light}
-@media(prefers-color-scheme:dark){:root{--bg:#0f171c;--surface:#17232a;--ink:#e6eef2;--muted:#93a5b0;--line:#2a3b45;--accent:#3fc1b9;--accent-ink:#06201f;--warn:#f0a547;--warn-bg:#2a2013;--bad:#ff8a80;--code:#1f2f38;color-scheme:dark}}
+:root{--bg:#eef2f4;--surface:#fff;--ink:#14222b;--muted:#5b6b76;--line:#d5dde2;--accent:#b84a00;--accent-ink:#fff;--warn:#8a6500;--warn-bg:#fff8dc;--bad:#b3261e;--code:#eaf0f2;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f171c;--surface:#17232a;--ink:#e6eef2;--muted:#93a5b0;--line:#2a3b45;--accent:#ff8a3d;--accent-ink:#2a1100;--warn:#f2c14e;--warn-bg:#2a2410;--bad:#ff8a80;--code:#1f2f38;color-scheme:dark}}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{font:15px/1.5 "Segoe UI",system-ui,-apple-system,"Noto Sans",sans-serif;background:var(--bg);color:var(--ink);display:grid;grid-template-columns:320px 1fr}
 aside{background:var(--surface);border-right:1px solid var(--line);padding:20px;overflow:auto;display:flex;flex-direction:column;gap:18px}
 h1{font-size:20px;margin:0;letter-spacing:-.01em}
+.brand{display:flex;align-items:center;gap:10px}
+.credit{margin-top:auto;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:12px}
+.credit b{color:var(--ink);font-weight:600}
 h2{font-size:14px;margin:0 0 8px;font-weight:600;color:var(--muted)}
 .repo{display:flex;gap:6px}
 input,select,button,textarea{font:inherit;color:inherit}
@@ -57,14 +61,15 @@ form textarea{resize:none;height:44px}
 </head>
 <body>
 <aside>
-  <h1>Git Ndren</h1>
+  <h1 class="brand"><img src="/logo.png" alt="" width="36" height="36"><span>Git Ndren</span></h1>
   <section>
     <h2>Votre projet</h2>
-    <div class="repo"><input type="text" id="path" aria-label="Dossier du projet" placeholder="Chemin du dossier"><button id="open">Ouvrir</button></div>
+    <div class="repo"><input type="text" id="path" aria-label="Dossier du projet" placeholder="Chemin du dossier"><button id="browse">Parcourir…</button><button id="open">Ouvrir</button></div>
   </section>
   <section class="status" id="status"></section>
   <section><h2>Non sauvegardé</h2><ul class="files" id="files"></ul></section>
   <section><h2>Sauvegardes</h2><ul class="timeline" id="timeline"></ul></section>
+  <footer class="credit" id="credit">Git Ndren — créé et développé par <b>M. Tantely Orion</b></footer>
 </aside>
 <main>
   <header>
@@ -90,7 +95,9 @@ function add(role,text){const m=el("div","msg "+role,text);$("#log").append(m);$
 async function refresh(){
   const s=await api("/api/state");
   $("#path").value=s.repo;$("#mode").value=s.mode;
-  $("#engine").textContent=s.engine==="ollama"?"IA locale : "+s.model:"Mode hors-ligne (sans modèle IA)";
+  $("#engine").textContent=s.engine==="llama"?"IA locale : "+s.model:s.engine==="loading"?"IA locale : chargement du modèle…":"Mode hors-ligne (sans modèle IA)";
+  if(s.engine==="loading")setTimeout(refresh,3000);
+  if(s.version)$("#credit").innerHTML="Git Ndren "+s.version+" — créé et développé par <b>M. Tantely Orion</b>";
   const st=$("#status");st.replaceChildren();
   const tl=$("#timeline"),fl=$("#files");tl.replaceChildren();fl.replaceChildren();
   if(!s.is_repo){st.append(el("span","pill","Pas encore suivi par Git"));return}
@@ -133,6 +140,7 @@ async function send(text){
 
 $("#form").onsubmit=e=>{e.preventDefault();const v=$("#input").value;$("#input").value="";send(v)};
 $("#input").onkeydown=e=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();$("#form").requestSubmit()}};
+$("#browse").onclick=async()=>{const r=await api("/api/pick",{});if(r.ok){add("bot",r.message);refresh()}};
 $("#open").onclick=async()=>{const r=await api("/api/repo",{path:$("#path").value});add("bot",r.message);refresh()};
 $("#mode").onchange=()=>api("/api/chat",{text:"",mode:$("#mode").value}).catch(()=>{});
 SUGG.forEach(t=>{const b=el("button",null,t);b.onclick=()=>send(t);$("#sugg").append(b)});
